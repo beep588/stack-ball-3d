@@ -577,6 +577,80 @@ body {
   margin-top: 1px;
 }
 
+/* Tutorial Modal */
+.tutorial-card {
+  width: min(410px, 94vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 20px 20px;
+  text-align: left;
+}
+
+.tutorial-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 18px;
+  overflow-y: auto;
+}
+
+.tutorial-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: #f4f3fa;
+}
+
+.step-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.badge-smash {
+  background: linear-gradient(135deg, #ff5e7e, #ff8552);
+}
+
+.badge-bounce {
+  background: linear-gradient(135deg, #00bbf9, #3a86ff);
+}
+
+.badge-hazard {
+  background: linear-gradient(135deg, #2b2b3d, #12121a);
+}
+
+.badge-fire {
+  background: linear-gradient(135deg, #ff512f, #f09819);
+}
+
+.step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.step-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.step-desc {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #4f4c64;
+}
+
 .hidden {
   display: none !important;
 }

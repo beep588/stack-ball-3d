@@ -13,10 +13,14 @@ const progCurrEl = document.getElementById('prog-curr');
 const progNextEl = document.getElementById('prog-next');
 const progressFillEl = document.getElementById('progress-fill');
 
-// Mute & Level Menu buttons
+// Mute, Tutorial & Level Menu buttons
 const muteBtn = document.getElementById('mute-btn');
 const iconSoundOn = document.getElementById('icon-sound-on');
 const iconSoundOff = document.getElementById('icon-sound-off');
+const tutorialBtn = document.getElementById('tutorial-btn');
+const tutorialOverlay = document.getElementById('tutorial-overlay');
+const closeTutorialBtn = document.getElementById('close-tutorial-btn');
+const tutorialPlayBtn = document.getElementById('tutorial-play-btn');
 const levelMenuBtn = document.getElementById('level-menu-btn');
 const levelsIconBtn = document.getElementById('levels-icon-btn');
 const levelSelectOverlay = document.getElementById('level-select-overlay');
@@ -118,7 +122,12 @@ const game = new StackBallGame({
 });
 
 let isLevelMenuOpen = false;
+let isTutorialOpen = false;
 const levelTileButtons = [];
+
+function isAnyModalOpen() {
+  return isLevelMenuOpen || isTutorialOpen;
+}
 
 function syncLevelMenuActive(currentLevel) {
   levelTileButtons.forEach((btn, idx) => {
@@ -129,6 +138,7 @@ function syncLevelMenuActive(currentLevel) {
 }
 
 function openLevelMenu() {
+  if (isTutorialOpen) closeTutorial();
   isLevelMenuOpen = true;
   game.setHolding(false);
   syncLevelMenuActive(game.level);
@@ -138,6 +148,54 @@ function openLevelMenu() {
 function closeLevelMenu() {
   isLevelMenuOpen = false;
   levelSelectOverlay.classList.add('hidden');
+}
+
+function openTutorial() {
+  if (isLevelMenuOpen) closeLevelMenu();
+  isTutorialOpen = true;
+  game.setHolding(false);
+  tutorialOverlay.classList.remove('hidden');
+}
+
+function closeTutorial() {
+  isTutorialOpen = false;
+  tutorialOverlay.classList.add('hidden');
+  try {
+    localStorage.setItem('stackball_tutorial_seen', 'true');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+tutorialBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+tutorialBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  audio.ensureContext();
+  if (isTutorialOpen) closeTutorial();
+  else openTutorial();
+});
+
+[closeTutorialBtn, tutorialPlayBtn].forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.ensureContext();
+    closeTutorial();
+  });
+});
+
+tutorialOverlay.addEventListener('click', (e) => {
+  if (e.target === tutorialOverlay) {
+    closeTutorial();
+  }
+});
+
+// Auto-show tutorial on first visit
+try {
+  if (!localStorage.getItem('stackball_tutorial_seen')) {
+    openTutorial();
+  }
+} catch {
+  // ignore
 }
 
 // Build 25-level selector grid
@@ -188,7 +246,7 @@ levelSelectOverlay.addEventListener('click', (e) => {
 
 // Pointer (Mouse + Touch) controls
 function handlePressStart(e) {
-  if (isLevelMenuOpen) return;
+  if (isAnyModalOpen()) return;
   if (e.target.closest('button')) return;
   if (e.button !== undefined && e.button !== 0) return;
 
@@ -209,12 +267,13 @@ window.addEventListener('blur', handlePressEnd);
 
 // Keyboard controls (Spacebar + Escape)
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && isLevelMenuOpen) {
+  if (e.code === 'Escape' && isAnyModalOpen()) {
     e.preventDefault();
-    closeLevelMenu();
+    if (isTutorialOpen) closeTutorial();
+    if (isLevelMenuOpen) closeLevelMenu();
     return;
   }
-  if (isLevelMenuOpen) return;
+  if (isAnyModalOpen()) return;
 
   if (e.code === 'Space') {
     e.preventDefault();

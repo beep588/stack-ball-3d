@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Stack Ball 3D</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D WebGL Canvas Container -->
+      <div id="canvas-container" aria-label="Stack Ball 3D Game Canvas"></div>
+
+      <!-- Radial Fireball Progress Meter (tracks ball on screen) -->
+      <div id="fireball-meter" class="fireball-meter" aria-hidden="true">
+        <svg viewBox="0 0 100 100" width="96" height="96">
+          <circle class="meter-track" cx="50" cy="50" r="42" />
+          <circle id="meter-arc" class="meter-arc" cx="50" cy="50" r="42" />
+        </svg>
+      </div>
+
+      <!-- Minimal HUD -->
+      <header class="hud" id="hud">
+        <div class="hud-left">
+          <div class="score-block">
+            <span class="hud-label">SCORE</span>
+            <span id="score-value" class="score-value">0</span>
+          </div>
+          <div class="best-pill">
+            <span class="best-label">BEST</span>
+            <span id="best-value" class="best-value">0</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <button
+            id="level-menu-btn"
+            class="level-badge level-badge-btn"
+            type="button"
+            aria-label="Open Level Select Menu"
+            title="Select Level"
+          >
+            <span class="level-text">LEVEL <strong id="level-value">1 / 25</strong></span>
+            <svg class="level-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="progress-wrap" aria-label="Tower Progress">
+            <span id="prog-curr" class="prog-num">1</span>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <span id="prog-next" class="prog-num">2</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button
+            id="levels-icon-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Select Level"
+            title="Select Level"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+          </button>
+          <button
+            id="mute-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle Sound"
+            title="Toggle Sound"
+          >
+            <!-- Speaker On Icon -->
+            <svg id="icon-sound-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <!-- Speaker Muted Icon -->
+            <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Fireball Mode Banner -->
+      <div id="fireball-badge" class="fireball-badge hidden">
+        FIREBALL MODE
+      </div>
+
+      <!-- Subtle First-Time Control Hint -->
+      <div id="control-hint" class="control-hint">
+        <span class="hint-dot"></span>
+        <span>Hold <strong>Click</strong>, <strong>Space</strong>, or <strong>Touch</strong> to Smash</span>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameover-overlay" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="overlay-card">
+          <div class="overlay-kicker">SHATTERED</div>
+          <h2 class="overlay-title">Game Over</h2>
+          <div class="overlay-stats">
+            <div class="stat-item">
+              <span class="stat-label">SCORE</span>
+              <span id="go-score" class="stat-val">0</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">BEST</span>
+              <span id="go-best" class="stat-val">0</span>
+            </div>
+          </div>
+          <button id="retry-btn" class="primary-btn" type="button">
+            Tap to Retry
+          </button>
+        </div>
+      </div>
+
+      <!-- Level Select Menu Overlay -->
+      <div id="level-select-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Select Level">
+        <div class="overlay-card level-select-card">
+          <div class="level-select-header">
+            <div>
+              <div class="overlay-kicker">25 TOWERS</div>
+              <h2 class="overlay-title level-select-title">Select Level</h2>
+            </div>
+            <button id="close-level-menu-btn" class="close-btn" type="button" aria-label="Close Level Menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <div id="level-grid" class="level-grid" role="list"></div>
+        </div>
+      </div>
+
+      <!-- Level Complete Overlay -->
+      <div id="levelclear-overlay" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="overlay-card levelclear-card">
+          <div class="overlay-kicker">TOWER CLEARED!</div>
+          <h2 id="lc-title" class="overlay-title">Level 1 Complete</h2>
+          <div class="overlay-stats">
+            <div class="stat-item">
+              <span class="stat-label">SCORE</span>
+              <span id="lc-score" class="stat-val">0</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">BEST</span>
+              <span id="lc-best" class="stat-val">0</span>
+            </div>
+          </div>
+          <button id="next-level-btn" class="primary-btn" type="button">
+            Next Level
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

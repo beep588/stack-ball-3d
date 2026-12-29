@@ -24,6 +24,10 @@ export class StackBallGame {
     this.callbacks = callbacks;
 
     this.level = 1;
+    this.isInfinity = false;
+    this.infinitySpawned = 0;
+    this.infinityBroken = 0;
+    this.poleMesh = null;
     this.score = 0;
     this.bestScore = this._loadBestScore();
 
@@ -421,10 +425,65 @@ export class StackBallGame {
     this.shatteredPieces = [];
   }
 
-  startLevel(level, { resetScore = false } = {}) {
+  _appendInfinityRing() {
+    const i = this.infinitySpawned++;
+    const y = -i * RING_PITCH;
+    const ringGroup = new THREE.Group();
+    ringGroup.position.y = y;
+
+    if (i > 0 && i % 4 === 0) {
+      this._infinityTwist += (Math.random() < 0.7 ? 1 : -1) * 0.24;
+    } else {
+      this._infinityTwist += 0.1;
+    }
+
+    const segmentCount = this._activeSegmentCount;
+    const segmentStepAngle = (Math.PI * 2) / segmentCount;
+    const segments = [];
+
+    for (let s = 0; s < segmentCount; s++) {
+      const mesh = new THREE.Mesh(this._activeWedgeGeo, this._activeTileMat);
+      const angle = s * segmentStepAngle;
+      mesh.rotation.y = angle;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      ringGroup.add(mesh);
+
+      segments.push({
+        mesh,
+        localAngle: angle,
+        isHazard: false,
+        colorHex: this.palette.tileColor,
+      });
+    }
+
+    const baseTwist = i < 2 ? 0 : this._infinityTwist;
+    ringGroup.rotation.y = baseTwist;
+    this.towerGroup.add(ringGroup);
+
+    this.rings.push({
+      index: i,
+      y,
+      group: ringGroup,
+      baseTwist,
+      segmentCount,
+      segments,
+      broken: false,
+    });
+  }
+
+  startInfinityMode({ resetScore = false } = {}) {
+    this.startLevel(1, { resetScore, infinity: true });
+  }
+
+  startLevel(level, { resetScore = false, infinity = false } = {}) {
     this._clearTowerAndFx();
 
-    this.level = level;
+    this.level = infinity ? 1 : level;
+    this.isInfinity = Boolean(infinity);
+    this.infinitySpawned = 0;
+    this.infinityBroken = 0;
+    this._infinityTwist = 0;
     if (resetScore) {
       this.score = 0;
     }
@@ -460,7 +519,7 @@ export class StackBallGame {
     this.towerGroup.rotation.y = 0;
 
     // Build central cylindrical pole
-    const towerHeight = this.totalRings * RING_PITCH + 6;
+    const towerHeight = this.isInfinity ? 90 : this.totalRings * RING_PITCH + 6;
     const poleGeo = new THREE.CylinderGeometry(POLE_RADIUS, POLE_RADIUS, towerHeight, 28);
     const poleMat = new THREE.MeshStandardMaterial({
       color: palette.pole,
@@ -468,8 +527,9 @@ export class StackBallGame {
       metalness: 0.08,
     });
     const poleMesh = new THREE.Mesh(poleGeo, poleMat);
-    poleMesh.position.y = -(this.totalRings * RING_PITCH) / 2 + 1.0;
+    poleMesh.position.y = this.isInfinity ? -22 : -(this.totalRings * RING_PITCH) / 2 + 1.0;
     poleMesh.receiveShadow = true;
+    this.poleMesh = poleMesh;
     this.towerGroup.add(poleMesh);
 
     // Single solid vibrant breakable tile material for the entire level
@@ -478,111 +538,123 @@ export class StackBallGame {
       roughness: 0.22,
       metalness: 0.08,
     });
+    this._activeTileMat = tileMat;
 
     // Build stacked rings from top (y = 0) downward
     const segmentCounts = [6, 7, 8, 6, 8, 7];
-    const segmentCount = segmentCounts[lvlIdx % segmentCounts.length];
+    const segmentCount = this.isInfinity ? 6 : segmentCounts[lvlIdx % segmentCounts.length];
     const wedgeGeo = this._getWedgeGeometry(segmentCount);
-    const segmentStepAngle = (Math.PI * 2) / segmentCount;
+    this._activeSegmentCount = segmentCount;
+    this._activeWedgeGeo = wedgeGeo;
 
-    // Distinct helix twist style per level
-    const twistStep = 0.1 + (lvlIdx % 4) * 0.04;
-    let currentPatternOffset = 0;
-    for (let i = 0; i < this.totalRings; i++) {
-      const y = -i * RING_PITCH;
-      const ringGroup = new THREE.Group();
-      ringGroup.position.y = y;
-
-      // Subtle spiral helix progression
-      if (i > 0 && i % 4 === 0) {
-        currentPatternOffset += (Math.random() < 0.7 ? 1 : -1) * 0.26;
-      } else {
-        currentPatternOffset += twistStep;
+    if (this.isInfinity) {
+      // Endless solid Level 1 tower with zero black pieces and no bottom finish platform
+      for (let i = 0; i < 30; i++) {
+        this._appendInfinityRing();
       }
+      this.finishY = -Infinity;
+    } else {
+      const segmentStepAngle = (Math.PI * 2) / segmentCount;
 
-      // Place black hazard segments (Level 1 has zero black pieces so you can smash straight through!)
-      const hazardSet = new Set();
-      if (level > 1) {
-        let hazardCount = 1;
-        if (i >= 2) {
-          const roll = Math.random();
-          if (level >= 4 && roll < Math.min(0.18 + lvlIdx * 0.015, 0.45)) hazardCount = 3;
-          else if (roll < Math.min(0.45 + lvlIdx * 0.02, 0.8)) hazardCount = 2;
-        }
-        // Guarantee at least 3 breakable segments on every ring
-        hazardCount = Math.min(hazardCount, Math.max(1, segmentCount - 3));
+      // Distinct helix twist style per level
+      const twistStep = 0.1 + (lvlIdx % 4) * 0.04;
+      let currentPatternOffset = 0;
+      for (let i = 0; i < this.totalRings; i++) {
+        const y = -i * RING_PITCH;
+        const ringGroup = new THREE.Group();
+        ringGroup.position.y = y;
 
-        if (i < 2) {
-          // Keep the initial landing zone (+Z, alpha = 3*PI/2) strictly safe on top 2 rings
-          // by placing the single hazard on the opposite side (-Z, alpha = PI/2).
-          const backIdx = Math.round(segmentCount / 4) % segmentCount;
-          hazardSet.add(backIdx);
+        // Subtle spiral helix progression
+        if (i > 0 && i % 4 === 0) {
+          currentPatternOffset += (Math.random() < 0.7 ? 1 : -1) * 0.26;
         } else {
-          const startIdx = Math.floor(Math.random() * segmentCount);
-          for (let h = 0; h < hazardCount; h++) {
-            const idx = (startIdx + (h === 2 && Math.random() < 0.5 ? h + 1 : h)) % segmentCount;
-            hazardSet.add(idx);
+          currentPatternOffset += twistStep;
+        }
+
+        // Place black hazard segments (Level 1 has zero black pieces so you can smash straight through!)
+        const hazardSet = new Set();
+        if (level > 1) {
+          let hazardCount = 1;
+          if (i >= 2) {
+            const roll = Math.random();
+            if (level >= 4 && roll < Math.min(0.18 + lvlIdx * 0.015, 0.45)) hazardCount = 3;
+            else if (roll < Math.min(0.45 + lvlIdx * 0.02, 0.8)) hazardCount = 2;
+          }
+          // Guarantee at least 3 breakable segments on every ring
+          hazardCount = Math.min(hazardCount, Math.max(1, segmentCount - 3));
+
+          if (i < 2) {
+            // Keep the initial landing zone (+Z, alpha = 3*PI/2) strictly safe on top 2 rings
+            // by placing the single hazard on the opposite side (-Z, alpha = PI/2).
+            const backIdx = Math.round(segmentCount / 4) % segmentCount;
+            hazardSet.add(backIdx);
+          } else {
+            const startIdx = Math.floor(Math.random() * segmentCount);
+            for (let h = 0; h < hazardCount; h++) {
+              const idx = (startIdx + (h === 2 && Math.random() < 0.5 ? h + 1 : h)) % segmentCount;
+              hazardSet.add(idx);
+            }
           }
         }
-      }
 
-      const segments = [];
+        const segments = [];
 
-      for (let s = 0; s < segmentCount; s++) {
-        const isHazard = hazardSet.has(s);
-        const mesh = new THREE.Mesh(wedgeGeo, isHazard ? this.hazardMaterial : tileMat);
-        const angle = s * segmentStepAngle;
-        mesh.rotation.y = angle;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        ringGroup.add(mesh);
+        for (let s = 0; s < segmentCount; s++) {
+          const isHazard = hazardSet.has(s);
+          const mesh = new THREE.Mesh(wedgeGeo, isHazard ? this.hazardMaterial : tileMat);
+          const angle = s * segmentStepAngle;
+          mesh.rotation.y = angle;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          ringGroup.add(mesh);
 
-        segments.push({
-          mesh,
-          localAngle: angle,
-          isHazard,
-          colorHex: isHazard ? '#151520' : palette.tileColor,
+          segments.push({
+            mesh,
+            localAngle: angle,
+            isHazard,
+            colorHex: isHazard ? '#151520' : palette.tileColor,
+          });
+        }
+
+        // Apply helix twist (keep ring 0 aligned cleanly with safe tile at +Z)
+        const baseTwist = i < 2 ? 0 : currentPatternOffset;
+        ringGroup.rotation.y = baseTwist;
+        this.towerGroup.add(ringGroup);
+
+        this.rings.push({
+          index: i,
+          y,
+          group: ringGroup,
+          baseTwist,
+          segmentCount,
+          segments,
+          broken: false,
         });
       }
 
-      // Apply helix twist (keep ring 0 aligned cleanly with safe tile at +Z)
-      const baseTwist = i < 2 ? 0 : currentPatternOffset;
-      ringGroup.rotation.y = baseTwist;
-      this.towerGroup.add(ringGroup);
-
-      this.rings.push({
-        index: i,
-        y,
-        group: ringGroup,
-        baseTwist,
-        segmentCount,
-        segments,
-        broken: false,
+      // Build Checkered Finish Platform at the bottom
+      this.finishY = -this.totalRings * RING_PITCH - 0.15;
+      const finishGeo = new THREE.CylinderGeometry(
+        RING_OUTER_RADIUS + 0.55,
+        RING_OUTER_RADIUS + 0.65,
+        0.55,
+        40
+      );
+      const checkeredMat = new THREE.MeshStandardMaterial({
+        map: this._createCheckeredTexture(),
+        roughness: 0.3,
+        metalness: 0.1,
       });
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: palette.accent,
+        roughness: 0.25,
+        metalness: 0.2,
+      });
+      const finishMesh = new THREE.Mesh(finishGeo, [rimMat, checkeredMat, rimMat]);
+      finishMesh.position.y = this.finishY;
+      finishMesh.receiveShadow = true;
+      this.towerGroup.add(finishMesh);
     }
-
-    // Build Checkered Finish Platform at the bottom
-    this.finishY = -this.totalRings * RING_PITCH - 0.15;
-    const finishGeo = new THREE.CylinderGeometry(
-      RING_OUTER_RADIUS + 0.55,
-      RING_OUTER_RADIUS + 0.65,
-      0.55,
-      40
-    );
-    const checkeredMat = new THREE.MeshStandardMaterial({
-      map: this._createCheckeredTexture(),
-      roughness: 0.3,
-      metalness: 0.1,
-    });
-    const rimMat = new THREE.MeshStandardMaterial({
-      color: palette.accent,
-      roughness: 0.25,
-      metalness: 0.2,
-    });
-    const finishMesh = new THREE.Mesh(finishGeo, [rimMat, checkeredMat, rimMat]);
-    finishMesh.position.y = this.finishY;
-    finishMesh.receiveShadow = true;
-    this.towerGroup.add(finishMesh);
 
     // Position ball above ring 0
     this.currentRingIndex = 0;
@@ -619,10 +691,15 @@ export class StackBallGame {
   }
 
   getHudState() {
-    const progress =
-      this.totalRings > 0 ? Math.min(1, this.currentRingIndex / this.totalRings) : 0;
+    const progress = this.isInfinity
+      ? 1
+      : this.totalRings > 0
+      ? Math.min(1, this.currentRingIndex / this.totalRings)
+      : 0;
     return {
       level: this.level,
+      isInfinity: this.isInfinity,
+      infinityBroken: this.infinityBroken,
       totalLevels: TOTAL_LEVELS,
       score: this.score,
       bestScore: this.bestScore,
@@ -644,8 +721,11 @@ export class StackBallGame {
     }
     this.isHolding = holding;
     if (!holding) {
-      // Releasing resets the continuous smash streak
+      // Releasing resets the continuous smash streak and saves best score in Infinity Mode
       this.continuousSmashCount = 0;
+      if (this.isInfinity) {
+        this._saveBestScore(this.score, true);
+      }
     }
   }
 
@@ -955,13 +1035,19 @@ export class StackBallGame {
               // SMASH RING!
               const isFire = this.fireballActive;
               this._shatterRing(ring, isFire);
-              this.currentRingIndex++;
+              if (this.isInfinity) {
+                this.rings.shift();
+                this.infinityBroken++;
+                this._appendInfinityRing();
+              } else {
+                this.currentRingIndex++;
+              }
 
               this.continuousSmashCount++;
               const bonus = isFire ? 2 : 1;
               const points = (10 + Math.min(this.continuousSmashCount * 2, 20)) * bonus;
               this.score += points;
-              this._saveBestScore(this.score);
+              this._saveBestScore(this.score, this.isInfinity && this.infinityBroken % 25 === 0);
 
               this.shakeIntensity = Math.min(0.32, 0.14 + this.continuousSmashCount * 0.02);
               this.ballSquash = 0.18;
@@ -1044,9 +1130,12 @@ export class StackBallGame {
     this.camera.position.set(shakeX, this.cameraTargetY + 3.85 + shakeY, 10.2);
     this.camera.lookAt(0, this.cameraTargetY - 1.35, 0);
 
-    // Keep shadow light tracking the active area of the tower
+    // Keep shadow light (and endless pole in Infinity Mode) tracking the active area
     this.dirLight.position.set(7, this.cameraTargetY + 12, 10);
     this.dirLight.target.position.set(0, this.cameraTargetY - 1, 0);
+    if (this.isInfinity && this.poleMesh) {
+      this.poleMesh.position.y = this.cameraTargetY - 22;
+    }
 
     // 5. Update shattered ring pieces
     for (let i = this.shatteredPieces.length - 1; i >= 0; i--) {

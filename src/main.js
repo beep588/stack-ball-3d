@@ -25,6 +25,7 @@ const levelMenuBtn = document.getElementById('level-menu-btn');
 const levelsIconBtn = document.getElementById('levels-icon-btn');
 const levelSelectOverlay = document.getElementById('level-select-overlay');
 const closeLevelMenuBtn = document.getElementById('close-level-menu-btn');
+const infinityModeBtn = document.getElementById('infinity-mode-btn');
 const levelGridEl = document.getElementById('level-grid');
 
 // Fireball radial meter & badge
@@ -79,10 +80,17 @@ const game = new StackBallGame({
     onHudUpdate(hud) {
       scoreEl.textContent = String(hud.score);
       bestEl.textContent = String(hud.bestScore);
-      levelEl.textContent = `${hud.level} / ${hud.totalLevels}`;
-      progCurrEl.textContent = String(hud.level);
-      progNextEl.textContent = hud.level >= hud.totalLevels ? '★' : String(hud.level + 1);
-      progressFillEl.style.width = `${Math.round(hud.progress * 100)}%`;
+      if (hud.isInfinity) {
+        levelEl.textContent = '∞';
+        progCurrEl.textContent = '∞';
+        progNextEl.textContent = '∞';
+        progressFillEl.style.width = '100%';
+      } else {
+        levelEl.textContent = `${hud.level} / ${hud.totalLevels}`;
+        progCurrEl.textContent = String(hud.level);
+        progNextEl.textContent = hud.level >= hud.totalLevels ? '★' : String(hud.level + 1);
+        progressFillEl.style.width = `${Math.round(hud.progress * 100)}%`;
+      }
     },
 
     onFirstInteraction() {
@@ -129,9 +137,11 @@ function isAnyModalOpen() {
   return isLevelMenuOpen || isTutorialOpen;
 }
 
-function syncLevelMenuActive(currentLevel) {
+function syncLevelMenuActive(currentLevel, isInfinity = false) {
+  infinityModeBtn.classList.toggle('current', isInfinity);
+  infinityModeBtn.setAttribute('aria-current', isInfinity ? 'true' : 'false');
   levelTileButtons.forEach((btn, idx) => {
-    const isCurrent = idx + 1 === currentLevel;
+    const isCurrent = !isInfinity && idx + 1 === currentLevel;
     btn.classList.toggle('current', isCurrent);
     btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
   });
@@ -141,7 +151,7 @@ function openLevelMenu() {
   if (isTutorialOpen) closeTutorial();
   isLevelMenuOpen = true;
   game.setHolding(false);
-  syncLevelMenuActive(game.level);
+  syncLevelMenuActive(game.level, game.isInfinity);
   levelSelectOverlay.classList.remove('hidden');
 }
 
@@ -197,6 +207,13 @@ try {
 } catch {
   // ignore
 }
+
+infinityModeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  audio.ensureContext();
+  closeLevelMenu();
+  game.startInfinityMode({ resetScore: false });
+});
 
 // Build 25-level selector grid
 PALETTES.forEach((palette, idx) => {

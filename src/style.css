@@ -537,6 +537,68 @@ body {
   padding: 4px 2px 6px;
 }
 
+.infinity-banner-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ff5e7e 0%, #ff8fab 55%, #ff9e6d 100%);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(255, 94, 126, 0.3);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.infinity-banner-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(255, 94, 126, 0.4);
+}
+
+.infinity-banner-btn:active {
+  transform: scale(0.98);
+}
+
+.infinity-banner-btn.current {
+  border-color: #161524;
+  box-shadow: 0 0 0 3px rgba(22, 21, 36, 0.18), 0 8px 20px rgba(255, 94, 126, 0.32);
+}
+
+.infinity-symbol {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.24);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.infinity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.infinity-copy strong {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.infinity-copy span {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.92;
+}
+
 .level-tile {
   position: relative;
   aspect-ratio: 1;
